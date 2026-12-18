@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -9,20 +10,23 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
+# Use /tmp on serverless read-only filesystems (e.g., Vercel)
+_IS_SERVERLESS = bool(os.getenv("VERCEL") or os.getenv("AWS_LAMBDA_FUNCTION_NAME"))
+_DATA_ROOT = Path(tempfile.gettempdir()) / "valkyrie" if _IS_SERVERLESS else BASE_DIR
+
 # --- Paths ---
-UPLOAD_DIR     = BASE_DIR / "uploads"
-REPORT_DIR     = BASE_DIR / "reports_out"
+UPLOAD_DIR     = _DATA_ROOT / "uploads"
+REPORT_DIR     = _DATA_ROOT / "reports_out"
 ML_MODELS_DIR  = BASE_DIR / "ml_models"
 MODEL_PATH     = ML_MODELS_DIR / "valkyrie_iforest.json"
-ANALYSIS_CACHE = BASE_DIR / "analyses"
-DB_PATH        = Path(os.getenv("DB_PATH", str(BASE_DIR / "valkyrietruce.db")))
-if DB_PATH.name == "valkyrietruce.db":
-    DB_PATH = BASE_DIR / "valkyrietruce.db"
-DB_PATH = Path(os.getenv("VALKYRIE_DB_PATH", str(BASE_DIR / "valkyrie.db")))
-FRONTEND_DIR   = BASE_DIR.parent / "frontend"
+ANALYSIS_CACHE = _DATA_ROOT / "analyses"
+DB_PATH        = Path(os.getenv("VALKYRIE_DB_PATH", str(_DATA_ROOT / "valkyrie.db")))
+FRONTEND_DIR   = BASE_DIR.parent / "frontend" if (BASE_DIR.parent / "frontend").exists() else BASE_DIR / "frontend"
 
-for p in (UPLOAD_DIR, REPORT_DIR, ML_MODELS_DIR, ANALYSIS_CACHE):
+for p in (UPLOAD_DIR, REPORT_DIR, ANALYSIS_CACHE):
     p.mkdir(parents=True, exist_ok=True)
+if not _IS_SERVERLESS:
+    ML_MODELS_DIR.mkdir(parents=True, exist_ok=True)
 
 # --- Server ---
 FLASK_HOST    = os.getenv("FLASK_HOST", "127.0.0.1")
